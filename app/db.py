@@ -17,7 +17,7 @@ CONFIG = {
     "password": os.getenv("CS_DB_PASSWORD", ""),
     "database": os.getenv("CS_DB_NAME", "campussphere"),
     "charset": "utf8mb4",
-    "collation": "utf8mb4_0900_ai_ci",
+    "collation": "utf8mb4_unicode_ci",
 }
 
 
@@ -36,28 +36,26 @@ def connect():
 
 # Friendly names for the CHECK constraints and UNIQUE keys in 01_schema_ddl.sql
 CHECK_MESSAGES = {
-    "chk_member_email": "The email address is not valid.",
-    "chk_member_first_name": "First name cannot be empty.",
-    "chk_member_last_name": "Last name cannot be empty.",
-    "chk_event_title": "Event title cannot be empty.",
-    "chk_event_capacity": "Maximum capacity must be greater than 0 (BR-03).",
-    "chk_event_chronology": "The event must start after the registration deadline (BR-03).",
-    "chk_venue_capacity": "Venue capacity must be greater than 0.",
+    "chk_members_email": "The email address is not valid.",
+    "chk_members_first_name": "First name cannot be empty.",
+    "chk_members_last_name": "Last name cannot be empty.",
+    "chk_events_title": "Event title cannot be empty.",
+    "chk_events_capacity": "Maximum capacity must be greater than 0 (BR-03).",
+    "chk_events_dates": "The event must start after the registration deadline (BR-03).",
+    "chk_venues_capacity": "Venue capacity must be greater than 0.",
     "chk_cancellation_state": "A cancelled registration must have a cancellation time.",
-    "chk_field_name": "Field name cannot be empty.",
 }
 UNIQUE_MESSAGES = {
     "uq_members_email": "A member with this email address already exists (BR-01).",
     "uq_members_student_number": "A member with this student number already exists (BR-01).",
-    "uq_clubs_club_code": "A club with this club code already exists.",
-    "uq_clubs_club_name": "A club with this name already exists.",
-    "uq_club_memberships_club_member": "This student is already in this club.",
+    "uq_clubs_code": "A club with this club code already exists.",
+    "uq_clubs_name": "A club with this name already exists.",
+    "uq_club_member": "This student is already in this club.",
     "uq_active_registration": "This student already has an active registration for this event (BR-06).",
-    "uq_event_organizers_event_member": "This organizer is already assigned to this event.",
+    "uq_event_organizer": "This organizer is already assigned to this event.",
     "uq_attendance_registration": "Attendance has already been recorded for this registration.",
-    "uq_venues_venue_name": "A venue with this name already exists.",
+    "uq_venues_name": "A venue with this name already exists.",
     "uq_venues_building_room": "This building and room already exist.",
-    "uq_fields_name": "This field already exists.",
     "PRIMARY": "This record already exists.",
 }
 

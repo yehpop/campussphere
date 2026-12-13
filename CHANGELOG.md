@@ -1,14 +1,27 @@
 # Schema Evolution Log
 
-Changes to the CampusSphere database since Lab 1 (Assignment 1) and Lab 2 (ER diagram).
+Changes to the CampusSphere database since Lab 1 (Assignment 1) and Lab 2 (ER diagram). The final schema has **8 tables, 12 foreign keys, 5 triggers, 1 stored procedure and 3 views** (see the DD section of the final report, Table 1).
 
 | # | Found in | Problem | Fix in the final schema |
 |---|---|---|---|
-| 1 | Lab 2 review (grader question) | `Clubs.category` holds one value, so a club covering both Mathematics and Physics could not be described. Storing "Mathematics, Physics" in one cell would break 1NF. | New lookup table `Fields` and junction table `Club_Fields (club_id, field_id)` with composite PK. One row per club per field. |
-| 2 | Lab 1, Appendix A | `trg_before_registration_insert` was printed incomplete: the capacity comparison, `END IF`s and `END$$` were missing, so BR-05 was not enforced. | Trigger completed: counts Active registrations and raises `BR-05: the event is full` when the count reaches `max_capacity`. |
-| 3 | Lab 1, `Members` | The email CHECK was written `'%_@_%. %'` (a space after the dot), which rejects every real email address. | Corrected to `CHECK (email LIKE '%_@_%._%')`. |
-| 4 | Lab 1, Table 2.11 | The relationship list showed 11 foreign keys; `Registrations.member_id → Members` ("submits") was missing. | Documented; all 12 original foreign keys (14 with `Club_Fields`) exist in the DDL and the ERD. |
-| 5 | Lab 2, ERD | `Events → Event_Organizers` was drawn as mandatory 1..N, but a Draft event has no organizers and the database cannot enforce "at least one". | Changed to optional 0..N in the ERD. |
-| 6 | Lab 2 | Reports only per event and per club. | New view `v_member_activity` (registrations, cancellations, attendance rate per member), computed live, no stored totals (Steve Conger rule). |
-| 7 | Lab 3 | Past-semester data could not be loaded because the triggers (correctly) block registrations after the deadline. | `02_data_seed.sql` runs in a session-only import mode (`@cs_import_mode`); constraints stay enforced. |
-| 8 | Lab 3 | Character set was not stated. | Database created with `utf8mb4` / `utf8mb4_0900_ai_ci` so Turkish characters are stored correctly. |
+| 1 | Lab 1, Appendix A | `trg_before_registration_insert` was printed incomplete: the capacity comparison, `END IF`s and the trigger end were missing, so BR-05 was not enforced. | Trigger completed: it counts Active registrations and raises "BR-05 Violation: Event has reached maximum capacity" when the count reaches `max_capacity`. |
+| 2 | Lab 1, `Members` | The email CHECK was written `'%_@_%. %'` (a space after the dot), which rejects every real email address. | Corrected to `CHECK (email LIKE '%_@_%.__%')`. |
+| 3 | Lab 1, Tables 2.4 and 2.11 | `system_role` and `membership_status` were listed under Clubs, and the relationship list showed 11 foreign keys: `Registrations.member_id → Members` ("submits") was missing. | Both columns are in `Members`; all 12 foreign keys are in the DDL and the ERD. |
+| 4 | Lab 1 → Lab 2 | A plain `UNIQUE(event_id, member_id)` blocked re-registering after a cancellation without overwriting history. | STORED generated column `active_key` with `UNIQUE(event_id, member_id, active_key)`: one Active row per student and event, unlimited Cancelled rows. |
+| 5 | Lab 2 draft ERD | `Events → Event_Organizers` was drawn as mandatory 1..N, but a Draft event has no organizers and the database cannot enforce "at least one". | Optional 0..N in the ERD. |
+| 6 | Lab 2 cross-section audit | The registration trigger only checked that the member account was Active, not that the student belongs to the host club (BR-04). | The trigger now also requires an Active membership in the club that hosts the event. |
+| 7 | Lab 2 | Seat counts and attendance rates could be stored and go out of date; unmarked attendees of completed events were not counted. | No stored totals (Steve Conger rule): the views `v_event_capacity_and_attendance` and `v_club_participation` compute them; unmarked attendees of a Completed event count as absent. |
+| 8 | Lab 3 | Character set and personal-data masking were not defined (KVKK). | All tables use InnoDB with `utf8mb4_unicode_ci` (Turkish characters); the view `v_members_masked` masks student number, name, email and phone for reports. |
+| 9 | Lab 3 seed data | Past-semester events could not be loaded, because the triggers correctly block registrations after the deadline. | `02_data_seed.sql` follows the real lifecycle with all triggers on: past events are inserted as Published with registrations dated before their deadlines, attendance is recorded, then the events are moved to Completed. |
+
+**Design decision kept: one category per club.** At the Lab 2 review we were asked about a club covering both Mathematics and Physics. `Clubs.category` holds one primary umbrella category (the Mathematics & Physics Society is "Academic"), and the club's specific sub-disciplines are written in `description`; storing "Mathematics, Physics" in one cell would break 1NF. If clubs ever need several subject areas, the 3NF extension is a `Fields` lookup table plus a `Club_Fields(club_id, field_id)` junction table, one row per club and field. We kept the 8-table schema for the final submission so the database matches the ERD and the reports exactly.
+
+## Application changes
+
+| # | Found in | Planned in Lab 1 / Lab 2 | Final prototype (Lab 3) |
+|---|---|---|---|
+| A1 | Lab 1, section 2.1; Lab 2, CED section | React front end calling a Python FastAPI REST service (JWT, connection pool), with university OAuth sign-in. | A Streamlit app (allowed by the Lab 3 specification) that calls MySQL through `app/db.py`. The SQL is unchanged: the same locking transaction (`SELECT … FOR UPDATE`), the same `CALL cancel_event`, the same triggers and views. Sign-in matches the university email to `Members.email` which can be typed in or chosen from a drop-down for the demo. Each user only gets the pages and records of their roles (BR-11): club admins only their own clubs, organizers only their assigned events. The REST endpoints and JWT tokens are not needed, because the page code itself runs on the server. |
+| A2 | Lab 2, CRUD matrix | Members and Venues have no Delete; the app account `campussphere_app` has no DELETE on Members. | The demo connects as `root`, and Delete is offered for Members and Venues only to show ON DELETE RESTRICT at work: a row with history is refused (error 1451) and the user is told to archive it instead. Only rows created by mistake, with no history, can actually be deleted. |
+| A3 | Lab 1, Venues purpose | `physical_capacity` is the upper bound for event planning, but the trigger enforcing it was rejected (Lab 2 AI review, idea 10). | The app warns when an event's max capacity is larger than its room; the database does not block it. |
+| A4 | Lab 1, Clubs.is_active | An inactive club is not authorized to operate. | The app does not let an archived club host new events. |
+| A5 | Lab 3, final schema | A draft of the app used two extra tables (`Fields`, `Club_Fields`) and a member view. | The app was aligned with the final 8-table schema: member totals are computed with ordinary JOIN / GROUP BY queries, and the SQL page runs the same queries as `03_business_queries.sql`. |

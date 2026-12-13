@@ -8,10 +8,10 @@ CampusSphere replaces the spreadsheets, online forms and paper attendance sheets
 
 | Path | What it is |
 |---|---|
-| `sql/01_schema_ddl.sql` | Master DDL: database, 10 tables, 5 triggers, 1 stored procedure, 3 views (utf8mb4, InnoDB) |
-| `sql/02_data_seed.sql` | Seed data for the Fall 2026 semester: about 330 rows across all tables |
-| `sql/03_business_queries.sql` | Analytics queries (JOINs, CTEs, window functions) and the `SELECT ... FOR UPDATE` registration transaction |
-| `app/` | Streamlit application connected to the live MySQL database |
+| `sql/01_schema_ddl.sql` | Master DDL: database, 8 tables, 12 foreign keys, 5 triggers, 1 stored procedure, 3 views (utf8mb4, InnoDB) |
+| `sql/02_data_seed.sql` | Seed data for the Fall 2026 semester: 308 rows across all 8 tables, loaded with every trigger active |
+| `sql/03_business_queries.sql` | 7 analytics queries (JOINs, CTEs, window functions, KVKK masked view) and the `SELECT ... FOR UPDATE` registration transaction |
+| `app/` | Streamlit application connected to the live MySQL database, with sign-in and role-based pages |
 | `CHANGELOG.md` | Schema changes made since Lab 1 and Lab 2 |
 
 ## Requirements
@@ -28,7 +28,7 @@ In MySQL Workbench, open each file (File → Open SQL Script) and run it with th
 1. `sql/01_schema_ddl.sql` (drops and recreates the database `campussphere`)
 2. `sql/02_data_seed.sql`
 
-Optional: open `sql/03_business_queries.sql` and run the queries one by one (Ctrl+Enter on a statement).
+Optional: open `sql/03_business_queries.sql` and run the queries one by one (Ctrl+Enter on a statement). Its last block really registers Arda Bulut for "Climbing Wall Taster", so rerun `01` and `02` before the demo if you ran it.
 
 Command-line alternative:
 
@@ -94,21 +94,53 @@ The browser opens at http://localhost:8501. The sidebar shows "Connected to MySQ
 
 To reset all data to the original seed, run `01_schema_ddl.sql` and `02_data_seed.sql` again.
 
+## Signing in and roles
+
+The app opens on a sign-in page. Sign-in matches a university email to `Members.email`, as planned in Assignment 1 (section 2.1.2). CampusSphere stores no passwords.
+
+- **Email sign-in:** type a member's university email, or pick one of the demo accounts on the right.
+- **Sign in with Microsoft (not implemented for the demo):** the university's Microsoft 365 account verifies the email first.
+
+Inactive (archived) accounts cannot sign in. Suspended accounts can sign in but cannot register (BR-04).
+
+Demo accounts from the seed data:
+
+| Role | Email |
+|---|---|
+| Student (Outdoor Club member) | `arda.bulut@ogr.halic.edu.tr` |
+| Club admin (President, Outdoor Club) | `defne.erdem@ogr.halic.edu.tr` |
+| Club admin (President, IEEE) | `ayse.demir@ogr.halic.edu.tr` |
+| Event organizer (Outdoor Club events) | `efe.tekin@ogr.halic.edu.tr` |
+| University Admin | `seda.yilmaz@halic.edu.tr` |
+| Suspended student | `kerem.polat@ogr.halic.edu.tr` |
+
+The pages a user sees come from their roles, read live from the database (BR-11). A member can hold several roles and then sees all of their pages.
+
+| Role (where it comes from) | Pages |
+|---|---|
+| Student (`Members.system_role = 'Student'`) | Browse events, My profile |
+| Club admin (`Club_Memberships.club_role` = Club_Admin or President, status Active) | Dashboard, Members, Club members, Events, Registrations, SQL queries, limited to their own clubs |
+| Event organizer (a row in `Event_Organizers`) | Attendance, limited to their assigned events |
+| University Admin (`Members.system_role = 'University_Admin'`) | Dashboard, Club members (all clubs), Clubs, Venues, SQL queries |
+
+The page code runs on the server, so a user is only ever offered their own clubs and events: an organizer never sees another event's roster (TC-06), and a club admin never sees another club's events (TC-14).
+
 ## What the app does
 
 | Page | Lab 2 screen | Operations | Tables / views |
 |---|---|---|---|
-| Dashboard | S8 | Live KPIs and charts | `v_club_participation`, `v_event_capacity_and_attendance`, `v_member_activity` |
-| My profile | S1, S4 | Pick the student you act as; see my clubs, registrations and attendance; cancel my registration; edit my phone | `Members`, `Club_Memberships`, `Registrations`, `Attendance_Records` |
+| Sign-in | S1 | Email sign-in matched to `Members.email` | `Members` |
+| Dashboard | S8 | Live KPIs and charts | `v_club_participation`, `v_event_capacity_and_attendance` |
+| Browse events | S2, S3 | Published events with live seats; register (`SELECT ... FOR UPDATE` transaction) | `v_event_capacity_and_attendance`, `Registrations` |
+| My profile | S4 | My clubs, registrations and attendance; cancel my registration; edit my phone | `Members`, `Club_Memberships`, `Registrations`, `Attendance_Records` |
 | Members | S5 | Create, search, edit, archive (status = Inactive), delete | `Members` |
-| Clubs & memberships | S5, S9 | Create club with several fields, edit or archive club, add members, change role / status | `Clubs`, `Fields`, `Club_Fields`, `Club_Memberships` |
+| Club members | S5 | Add members to a club, change role / status (Alumni / Revoked = soft delete) | `Club_Memberships` |
+| Clubs | S9 | Create a club, edit or archive it | `Clubs` |
 | Venues | S9 | Create, edit, archive (not accessible), delete | `Venues` |
-| Events | S2, S6 | Create (Draft), publish, complete, cancel (`CALL cancel_event`), assign / remove organizers, delete a draft | `Events`, `Event_Organizers` |
-| Registrations | S3 | Register (`SELECT ... FOR UPDATE` transaction), list, cancel (admin required after the deadline) | `Registrations` |
+| Events | S6 | Create (Draft), publish, complete, cancel (`CALL cancel_event`), assign / remove organizers, delete a draft | `Events`, `Event_Organizers` |
+| Registrations | S6 | List; cancel a registration as the club admin (required after the deadline, BR-07) | `Registrations` |
 | Attendance | S7 | Roster (LEFT JOIN), record and correct attendance | `Attendance_Records` |
 | SQL queries | — | Runs the key analytics queries live | all |
-
-S1 (sign-in): there is no login screen in this prototype; "My profile" lets you choose the student you act as. The university OAuth sign-in planned in Assignment 1 is out of scope.
 
 MySQL errors are caught and shown as clear messages:
 
@@ -122,14 +154,23 @@ MySQL errors are caught and shown as clear messages:
 
 ## Demo script (5 minutes)
 
-1. **Dashboard:** live KPIs and charts read from the views.
-2. **Members → Add member:** create a student, then try the same email again → **1062**.
-3. **Members → Delete:** delete a student who has history → **1451**; then **Edit / archive** → set Inactive instead.
-4. **Registrations → Register:** "AI Career Day" (event 8) is full → **BR-05**. Register Arda Bulut for "Climbing Wall Taster" → success; register him again → **1062 (BR-06)**; register him for "Spring Debate Cup" → refused, he is not in the Debate Club (**BR-04**).
-5. **Events:** create an event whose deadline is after its start → **3819**; publish a draft; cancel an event → all its registrations are cancelled in one transaction.
-6. **SQL queries:** run Q1 (window function) and Q2 (CTE).
+Use **Sign out** in the sidebar between steps.
+
+1. **University Admin** (`seda.yilmaz@halic.edu.tr`): **Dashboard** with live KPIs and charts; **SQL queries** → run Q1 (window function) and Q2 (CTE); **Venues → Delete** a venue that has events → **1451**.
+2. **Student** (`arda.bulut@ogr.halic.edu.tr`), **Browse events:** "AI Career Day" is full → **BR-05**; "Climbing Wall Taster" → success; register again → **1062 (BR-06)**; "Spring Debate Cup" → refused, he is not in the Debate Club (**BR-04**).
+3. **Club admin** (`defne.erdem@ogr.halic.edu.tr`): **Members → Add member** with an existing email → **1062**; **Members → Delete** a member with history → **1451**, then **Edit / archive** → Inactive; **Events** shows only Outdoor Club events: create one whose deadline is after its start → **3819**; publish "Winter Hike Info Session"; cancel an event → all its registrations are cancelled in one transaction.
+4. **Organizer** (`efe.tekin@ogr.halic.edu.tr`), **Attendance:** only his own events are listed; mark someone at "Climbing Wall Taster" before it starts → **BR-08**.
+
+## Tools used
+
+| Area | Tool |
+|---|---|
+| Database | MySQL 8 (InnoDB), MySQL Workbench |
+| Application | Python 3, Streamlit, mysql-connector-python, pandas, Altair, Authlib (Microsoft sign-in) |
+| Version control | Git, GitHub |
+| AI assistance | Claude (Anthropic): helped review the reports. Claude and Gemini (Google) were used in Labs 1 and 2, as described in the AI Developer sections. All AI output was reviewed by the team. |
 
 ## Notes
 
-- **Seed import mode.** The seed contains events that already happened this semester. The live triggers rightly refuse registrations after a deadline and attendance for past dates, so `02_data_seed.sql` sets the session variable `@cs_import_mode = 1` while it loads and clears it at the end. It only affects that one script's session. PK, FK, UNIQUE and CHECK constraints stay enforced the whole time.
-- **Sign-in.** The app has no login screen: the person acting (student, club admin, organizer) is chosen in the forms.
+- **Seed data.** All five triggers stay active while `02_data_seed.sql` loads. Past events are inserted as Published, their registrations and attendance are added, and then they are moved to Completed, exactly as in real use.
+- **Sign-in.** Email sign-in has no password check: it shows how the app matches a verified university email to a member and applies that member's roles. In a real deployment only the Microsoft (OAuth / OpenID Connect) sign-in would be offered.

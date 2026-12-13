@@ -1,21 +1,25 @@
--- =====================================================================
--- CampusSphere  -  02_data_seed.sql
--- Coherent sample data for the Fall 2026 semester. Run after 01_schema_ddl.sql.
--- Rows: Members 40, Clubs 8, Fields 10, Club_Fields 12, Venues 6,
---       Club_Memberships 72, Events 18, Event_Organizers 22,
---       Registrations 99, Attendance_Records 43  (total 330)
+-- ============================================================================
+-- CampusSphere: University Club & Event Management System
+-- File: 02_data_seed.sql
+-- Engine: MySQL 8.0.16+ (InnoDB, utf8mb4)
+-- Run after: 01_schema_ddl.sql
+-- Rows: Members 40, Clubs 8, Venues 6, Club_Memberships 72, Events 18,
+--       Event_Organizers 22, Registrations 99, Attendance_Records 43 (Total: 308)
 --
--- Import mode: the data includes events that already took place this semester.
--- The live triggers correctly refuse registrations after a deadline and attendance
--- for past dates, so this script switches them to import mode for its own session
--- (@cs_import_mode = 1) and switches it off at the end. All PK, FK, UNIQUE and
--- CHECK constraints are still enforced while the data loads.
--- =====================================================================
+-- Lifecycle-Compliant Seeding (No Trigger Bypass):
+--   1. Insert parent tables (Members, Clubs, Venues, Club_Memberships).
+--   2. Insert historical events (IDs 1-7) initially as 'Published' so all
+--      business-rule triggers validate registrations & check-ins natively.
+--   3. Insert Event_Organizers, Registrations, and Attendance_Records.
+--   4. Transition historical events (IDs 1-7) from 'Published' to 'Completed'.
+-- ============================================================================
+
 USE campussphere;
 SET NAMES utf8mb4;
-SET @cs_import_mode = 1;
+
 START TRANSACTION;
 
+-- 1. Members (40 rows)
 INSERT INTO Members (student_number, first_name, last_name, email, phone, department, join_date, system_role, membership_status) VALUES
 ('2200000', 'Ayse', 'Demir', 'ayse.demir@ogr.halic.edu.tr', '05321000000', 'Computer Engineering', '2025-09-01', 'Student', 'Active'),
 ('2303701', 'Mehmet', 'Kaya', 'mehmet.kaya@ogr.halic.edu.tr', NULL, 'Computer Engineering', '2025-09-12', 'Student', 'Active'),
@@ -58,6 +62,7 @@ INSERT INTO Members (student_number, first_name, last_name, email, phone, depart
 ('S0001', 'Seda', 'Yilmaz', 'seda.yilmaz@halic.edu.tr', '02125550100', 'Student Affairs', '2025-09-01', 'University_Admin', 'Active'),
 ('S0002', 'Murat', 'Erkan', 'murat.erkan@halic.edu.tr', NULL, 'Student Affairs', '2025-09-01', 'University_Admin', 'Active');
 
+-- 2. Clubs (8 rows)
 INSERT INTO Clubs (club_code, club_name, category, description, founded_date, is_active) VALUES
 ('IEEE-HU', 'IEEE Student Branch', 'Technology', 'Hardware, software and robotics projects', '2015-03-01', TRUE),
 ('HUGEN', 'Molecular Biology & Genetics Club', 'Academic', 'Genetics talks and lab visits', '2018-10-12', TRUE),
@@ -68,32 +73,7 @@ INSERT INTO Clubs (club_code, club_name, category, description, founded_date, is
 ('VOLUNTEER', 'Community Volunteers', 'Volunteering', 'Social responsibility projects in Istanbul', '2018-03-15', TRUE),
 ('PHOTO', 'Photography & Cinema Club', 'Arts', 'Photo walks and film nights (suspended this year)', '2020-09-30', FALSE);
 
-INSERT INTO Fields (field_name) VALUES
-('Mathematics'),
-('Physics'),
-('Computer Science'),
-('Electronics'),
-('Biology'),
-('Genetics'),
-('Public Speaking'),
-('Outdoor Sports'),
-('Social Responsibility'),
-('Photography');
-
-INSERT INTO Club_Fields (club_id, field_id) VALUES
-(1, 3),
-(1, 4),
-(2, 5),
-(2, 6),
-(3, 1),
-(3, 2),
-(4, 7),
-(5, 8),
-(6, 3),
-(6, 1),
-(7, 9),
-(8, 10);
-
+-- 3. Venues (6 rows)
 INSERT INTO Venues (venue_name, building_name, room_number, physical_capacity, is_accessible) VALUES
 ('Main Conference Hall A', 'Main Building', 'A-101', 200, TRUE),
 ('Engineering Lab 3', 'Engineering Building', 'E-203', 40, TRUE),
@@ -102,6 +82,7 @@ INSERT INTO Venues (venue_name, building_name, room_number, physical_capacity, i
 ('Sports Hall', 'Sports Center', 'SC-1', 150, TRUE),
 ('Online Zoom Room', 'Online Platform', 'Zoom-1', 300, TRUE);
 
+-- 4. Club_Memberships (72 rows)
 INSERT INTO Club_Memberships (club_id, member_id, club_role, joined_club_date, status) VALUES
 (1, 1, 'President', '2025-11-01', 'Active'),
 (1, 2, 'Club_Admin', '2026-01-14', 'Active'),
@@ -176,26 +157,28 @@ INSERT INTO Club_Memberships (club_id, member_id, club_role, joined_club_date, s
 (8, 10, 'Member', '2026-03-23', 'Alumni'),
 (8, 31, 'Member', '2026-07-10', 'Alumni');
 
+-- 5. Events (18 rows: IDs 1-7 inserted as 'Published' first, then closed to 'Completed' at the end)
 INSERT INTO Events (club_id, venue_id, created_by_admin_id, title, description, event_datetime, registration_deadline, max_capacity, event_status, created_at) VALUES
-(1, 2, 1, 'Intro to Arduino Workshop', 'Intro to Arduino Workshop organised by the club.', '2026-10-15 14:00:00', '2026-10-12 20:00:00', 12, 'Completed', '2026-09-15 14:00:00'),
-(3, 3, 3, 'Calculus Problem Night', 'Calculus Problem Night organised by the club.', '2026-10-22 18:00:00', '2026-10-20 00:00:00', 20, 'Completed', '2026-09-22 18:00:00'),
-(2, 1, 5, 'CRISPR Explained: Guest Talk', 'CRISPR Explained: Guest Talk organised by the club.', '2026-11-04 13:00:00', '2026-11-01 19:00:00', 60, 'Completed', '2026-10-05 13:00:00'),
-(4, 4, 6, 'Autumn Debate Tournament', 'Autumn Debate Tournament organised by the club.', '2026-11-12 12:00:00', '2026-11-09 18:00:00', 16, 'Completed', '2026-10-13 12:00:00'),
-(5, 5, 15, 'Belgrad Forest Hike Briefing', 'Belgrad Forest Hike Briefing organised by the club.', '2026-11-18 17:00:00', '2026-11-15 23:00:00', 25, 'Completed', '2026-10-19 17:00:00'),
-(6, 2, 12, 'Machine Learning Study Group #1', 'Machine Learning Study Group #1 organised by the club.', '2026-11-25 16:00:00', '2026-11-22 22:00:00', 15, 'Completed', '2026-10-26 16:00:00'),
-(7, 3, 17, 'Winter Clothes Drive Planning', 'Winter Clothes Drive Planning organised by the club.', '2026-12-02 15:00:00', '2026-11-29 21:00:00', 20, 'Completed', '2026-11-02 15:00:00'),
-(1, 1, 1, 'AI Career Day', 'AI Career Day organised by the club.', '2027-01-14 10:00:00', '2027-01-11 16:00:00', 5, 'Published', '2026-12-15 10:00:00'),
-(3, 6, 3, 'Quantum Physics Webinar', 'Quantum Physics Webinar organised by the club.', '2027-01-25 19:00:00', '2027-01-23 01:00:00', 50, 'Published', '2026-12-26 19:00:00'),
-(4, 3, 6, 'Spring Debate Cup', 'Spring Debate Cup organised by the club.', '2027-02-20 12:00:00', '2027-02-17 18:00:00', 20, 'Published', '2027-01-21 12:00:00'),
-(6, 2, 12, 'Hackathon: Smart Campus', 'Hackathon: Smart Campus organised by the club.', '2027-02-27 09:00:00', '2027-02-24 15:00:00', 30, 'Published', '2027-01-28 09:00:00'),
-(2, 1, 5, 'Genetics Lab Open Day', 'Genetics Lab Open Day organised by the club.', '2027-03-05 11:00:00', '2027-03-02 17:00:00', 40, 'Published', '2027-02-03 11:00:00'),
-(5, 5, 15, 'Climbing Wall Taster', 'Climbing Wall Taster organised by the club.', '2027-01-30 14:00:00', '2027-01-27 20:00:00', 12, 'Published', '2026-12-31 14:00:00'),
+(1, 2, 1, 'Intro to Arduino Workshop', 'Intro to Arduino Workshop organised by the club.', '2026-10-15 14:00:00', '2026-10-12 20:00:00', 12, 'Published', '2026-09-15 14:00:00'),
+(3, 3, 3, 'Calculus Problem Night', 'Calculus Problem Night organised by the club.', '2026-10-22 18:00:00', '2026-10-20 00:00:00', 20, 'Published', '2026-09-22 18:00:00'),
+(2, 1, 5, 'CRISPR Explained: Guest Talk', 'CRISPR Explained: Guest Talk organised by the club.', '2026-11-04 13:00:00', '2026-11-01 19:00:00', 60, 'Published', '2026-10-05 13:00:00'),
+(4, 4, 6, 'Autumn Debate Tournament', 'Autumn Debate Tournament organised by the club.', '2026-11-12 12:00:00', '2026-11-09 18:00:00', 16, 'Published', '2026-10-13 12:00:00'),
+(5, 5, 15, 'Belgrad Forest Hike Briefing', 'Belgrad Forest Hike Briefing organised by the club.', '2026-11-18 17:00:00', '2026-11-15 23:00:00', 25, 'Published', '2026-10-19 17:00:00'),
+(6, 2, 12, 'Machine Learning Study Group #1', 'Machine Learning Study Group #1 organised by the club.', '2026-11-25 16:00:00', '2026-11-22 22:00:00', 15, 'Published', '2026-10-26 16:00:00'),
+(7, 3, 17, 'Winter Clothes Drive Planning', 'Winter Clothes Drive Planning organised by the club.', '2026-12-02 15:00:00', '2026-11-29 21:00:00', 20, 'Published', '2026-11-02 15:00:00'),
+(1, 1, 1, 'AI Career Day', 'AI Career Day organised by the club.', '2027-01-14 10:00:00', '2027-01-11 16:00:00', 5, 'Published', '2026-11-25 10:00:00'),
+(3, 6, 3, 'Quantum Physics Webinar', 'Quantum Physics Webinar organised by the club.', '2027-01-25 19:00:00', '2027-01-23 01:00:00', 50, 'Published', '2026-11-26 19:00:00'),
+(4, 3, 6, 'Spring Debate Cup', 'Spring Debate Cup organised by the club.', '2027-02-20 12:00:00', '2027-02-17 18:00:00', 20, 'Published', '2026-11-27 12:00:00'),
+(6, 2, 12, 'Hackathon: Smart Campus', 'Hackathon: Smart Campus organised by the club.', '2027-02-27 09:00:00', '2027-02-24 15:00:00', 30, 'Published', '2026-11-28 09:00:00'),
+(2, 1, 5, 'Genetics Lab Open Day', 'Genetics Lab Open Day organised by the club.', '2027-03-05 11:00:00', '2027-03-02 17:00:00', 40, 'Published', '2026-11-29 11:00:00'),
+(5, 5, 15, 'Climbing Wall Taster', 'Climbing Wall Taster organised by the club.', '2027-01-30 14:00:00', '2027-01-27 20:00:00', 12, 'Published', '2026-11-24 14:00:00'),
 (7, 4, 17, 'Charity Bake Sale Volunteers', 'Charity Bake Sale Volunteers organised by the club.', '2026-12-22 10:00:00', '2026-12-19 16:00:00', 10, 'Published', '2026-11-22 10:00:00'),
-(5, 5, 15, 'Winter Hike Info Session', 'Winter Hike Info Session organised by the club.', '2027-02-01 17:00:00', '2027-01-29 23:00:00', 30, 'Draft', '2027-01-02 17:00:00'),
-(1, 2, 1, 'PCB Design Workshop', 'PCB Design Workshop organised by the club.', '2027-03-12 14:00:00', '2027-03-09 20:00:00', 20, 'Draft', '2027-02-10 14:00:00'),
+(5, 5, 15, 'Winter Hike Info Session', 'Winter Hike Info Session organised by the club.', '2027-02-01 17:00:00', '2027-01-29 23:00:00', 30, 'Draft', '2026-12-01 17:00:00'),
+(1, 2, 1, 'PCB Design Workshop', 'PCB Design Workshop organised by the club.', '2027-03-12 14:00:00', '2027-03-09 20:00:00', 20, 'Draft', '2026-12-02 14:00:00'),
 (2, 2, 5, 'Lab Visit: Sequencing Center', 'Lab Visit: Sequencing Center organised by the club.', '2026-12-20 10:00:00', '2026-12-17 16:00:00', 15, 'Cancelled', '2026-11-20 10:00:00'),
 (3, 3, 3, 'Number Theory Seminar', 'Number Theory Seminar organised by the club.', '2026-11-08 18:00:00', '2026-11-06 00:00:00', 25, 'Cancelled', '2026-10-09 18:00:00');
 
+-- 6. Event_Organizers (22 rows)
 INSERT INTO Event_Organizers (event_id, organizer_member_id, organizer_role) VALUES
 (1, 8, 'Check-in Officer'),
 (1, 2, 'Lead Coordinator'),
@@ -220,6 +203,7 @@ INSERT INTO Event_Organizers (event_id, organizer_member_id, organizer_role) VAL
 (17, 16, 'Check-in Officer'),
 (18, 11, 'Check-in Officer');
 
+-- 7. Registrations (99 rows)
 INSERT INTO Registrations (event_id, member_id, registered_at, registration_status, cancelled_at, cancelled_by_admin_id, cancellation_reason) VALUES
 (1, 33, '2026-09-29 17:00:00', 'Active', NULL, NULL, NULL),
 (1, 16, '2026-09-27 11:00:00', 'Active', NULL, NULL, NULL),
@@ -310,17 +294,18 @@ INSERT INTO Registrations (event_id, member_id, registered_at, registration_stat
 (14, 26, '2026-12-07 06:00:00', 'Cancelled', '2026-12-08 06:00:00', NULL, 'Exam clash'),
 (14, 7, '2026-12-07 10:00:00', 'Active', NULL, NULL, NULL),
 (14, 12, '2026-12-08 06:00:00', 'Active', NULL, NULL, NULL),
-(17, 16, '2026-12-07 11:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
-(17, 7, '2026-12-12 10:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
-(17, 26, '2026-11-29 16:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
-(17, 19, '2026-11-28 09:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
-(17, 5, '2026-12-02 16:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
-(17, 35, '2026-12-09 08:00:00', 'Cancelled', '2026-12-18 10:00:00', 5, 'Event cancelled by administration'),
+(17, 16, '2026-12-07 11:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
+(17, 7, '2026-12-12 10:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
+(17, 26, '2026-11-29 16:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
+(17, 19, '2026-11-28 09:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
+(17, 5, '2026-12-02 16:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
+(17, 35, '2026-12-09 08:00:00', 'Cancelled', '2026-12-12 18:00:00', 5, 'Event cancelled by administration'),
 (18, 11, '2026-10-25 17:00:00', 'Cancelled', '2026-11-06 18:00:00', 3, 'Event cancelled by administration'),
 (18, 29, '2026-10-19 23:00:00', 'Cancelled', '2026-11-06 18:00:00', 3, 'Event cancelled by administration'),
 (18, 13, '2026-11-03 14:00:00', 'Cancelled', '2026-11-06 18:00:00', 3, 'Event cancelled by administration'),
 (18, 4, '2026-10-27 22:00:00', 'Cancelled', '2026-11-06 18:00:00', 3, 'Event cancelled by administration');
 
+-- 8. Attendance_Records (43 rows)
 INSERT INTO Attendance_Records (registration_id, attendance_status, check_in_datetime, recorded_by_organizer_id, verification_method) VALUES
 (1, 'Attended', '2026-10-15 14:11:00', 8, 'Manual_Roster'),
 (2, 'Absent', '2026-10-15 15:00:00', 8, 'Manual_Roster'),
@@ -366,5 +351,9 @@ INSERT INTO Attendance_Records (registration_id, attendance_status, check_in_dat
 (52, 'Absent', '2026-12-02 16:00:00', 29, 'Manual_Roster'),
 (53, 'Attended', '2026-12-02 15:14:00', 29, 'Manual_Roster');
 
+-- 9. Close historical events (IDs 1-7) to 'Completed' via valid BR-09 lifecycle transition
+UPDATE Events
+SET event_status = 'Completed'
+WHERE event_id IN (1, 2, 3, 4, 5, 6, 7);
+
 COMMIT;
-SET @cs_import_mode = NULL;
